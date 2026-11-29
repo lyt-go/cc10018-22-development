@@ -1,6 +1,12 @@
 import { request } from './client'
 import { moduleMeta } from '@/data/modules'
-import type { ActionResult, EntryRow, OverviewResult, PageResult } from '@/data/types'
+import type {
+  ActionResult,
+  EntryRow,
+  HandoverRow,
+  OverviewResult,
+  PageResult,
+} from '@/data/types'
 
 export { moduleMeta }
 
@@ -29,10 +35,11 @@ export async function runAction(
   key: string,
   id: number,
   action: string,
+  values: Record<string, string> = {},
 ): Promise<ActionResult> {
   const response = await request(`/api/${key}/${id}/actions`, {
     method: 'POST',
-    body: JSON.stringify({ action }),
+    body: JSON.stringify({ action, values }),
   })
   return await response.json()
 }
@@ -52,6 +59,28 @@ export async function downloadEntries(
   anchor.click()
   document.body.removeChild(anchor)
   URL.revokeObjectURL(url)
+}
+
+/** 回收处置单是跨模块文书，不属于业务模块列表，单独走专用接口。 */
+export async function listHandovers(
+  filters: Record<string, string> = {},
+): Promise<PageResult & { items: HandoverRow[] }> {
+  const query = new URLSearchParams(filters).toString()
+  const response = await request(`/api/recovery_handover?${query}`)
+  if (!response.ok) throw new Error('回收处置单读取失败')
+  return await response.json()
+}
+
+export async function runHandoverAction(
+  id: number,
+  action: string,
+  values: Record<string, string> = {},
+): Promise<ActionResult> {
+  const response = await request(`/api/recovery_handover/${id}/actions`, {
+    method: 'POST',
+    body: JSON.stringify({ action, values }),
+  })
+  return await response.json()
 }
 
 export async function loadOverview(): Promise<OverviewResult> {

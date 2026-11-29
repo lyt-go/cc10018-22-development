@@ -70,3 +70,24 @@ body { margin: 0; background: #f6f8fb; color: #1f2937; }
 .analysis-chart { display: flex; align-items: flex-end; gap: 8px; height: 160px; padding: 12px 0; }
 .analysis-bar { flex: 1; border-radius: 4px 4px 0 0; background: var(--brand); min-width: 24px; position: relative; transition: height 0.4s; }
 .analysis-bar span { position: absolute; bottom: -20px; left: 50%; transform: translateX(-50%); font-size: 10px; color: var(--muted); white-space: nowrap; }
+
+/* 回收交接 */
+.ok-text { color: #15803d; }
+.handover-hint { margin-left: 6px; color: var(--muted); font-size: 12px; }
+.recovery-list { display: flex; flex-direction: column; gap: 12px; }
+.recovery-card { background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; }
+.recovery-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.recovery-status { margin-left: 8px; font-size: 12px; padding: 1px 8px; border-radius: 10px; background: #eef2f7; }
+.recovery-status.ok { background: #dcfce7; color: #15803d; }
+.recovery-status.warn { background: #fef3c7; color: #b45309; }
+.recovery-status.info { background: #dbeafe; color: #1d4ed8; }
+.recovery-badge { margin-left: 8px; font-size: 12px; padding: 1px 8px; border-radius: 10px; background: #fee2e2; color: #b42318; }
+.recovery-badge.ok { background: #dcfce7; color: #15803d; }
+.recovery-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 6px 16px; margin: 10px 0; }
+.recovery-facts dt { font-size: 12px; color: var(--muted); }
+.recovery-facts dd { margin: 2px 0 0; font-size: 13px; }
+.recovery-verdict { font-size: 13px; padding: 8px 10px; border-radius: 6px; margin: 8px 0; }
+.recovery-verdict.ok { background: #f0fdf4; color: #15803d; }
+.recovery-verdict.warn { background: #fffbeb; color: #b45309; }
+.recovery-archive { border-top: 1px dashed var(--border); margin-top: 10px; padding-top: 8px; }
+.recovery-archive h4 { margin: 0; font-size: 13px; }

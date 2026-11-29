@@ -12,6 +12,14 @@
         <button class="btn" data-testid="export" type="button" @click="exportRows">
           导出{{ meta.name }}清单
         </button>
+        <RouterLink
+          v-if="meta.key === 'equipment_deploy'"
+          class="btn"
+          data-testid="open-recovery"
+          to="/recovery_handover"
+        >
+          回收交接
+        </RouterLink>
       </div>
     </header>
 
@@ -42,6 +50,7 @@
         <tr>
           <th v-for="column in meta.fields" :key="column">{{ column }}</th>
           <th>当前状态</th>
+          <th v-if="hasHandover">回收处置单</th>
           <th>可执行动作</th>
         </tr>
       </thead>
@@ -49,9 +58,18 @@
         <tr v-for="row in rows" :key="String(row.id)" :data-testid="`row-${row.id}`" :data-status="String(row.status)">
           <td v-for="column in meta.fields" :key="column">{{ row[column] ?? '—' }}</td>
           <td>{{ row.status }}</td>
+          <td v-if="hasHandover">
+            <template v-if="row['回收处置单号']">
+              <RouterLink class="link" :to="`/recovery_handover?id=${row['回收处置单ID']}`">
+                {{ row['回收处置单号'] }}
+              </RouterLink>
+              <span class="handover-hint">{{ row['回收交接状态'] || '—' }}</span>
+            </template>
+            <template v-else>—</template>
+          </td>
           <td class="row-actions">
             <button
-              v-for="action in meta.actions"
+              v-for="action in rowActions(row)"
               :key="action"
               class="link"
               type="button"
@@ -63,7 +81,7 @@
           </td>
         </tr>
         <tr v-if="!rows.length">
-          <td :colspan="meta.fields.length + 2" class="empty-state">
+          <td :colspan="meta.fields.length + (hasHandover ? 3 : 2)" class="empty-state">
             暂无{{ meta.name }}数据，可先登记{{ meta.entity }}
           </td>
         </tr>
@@ -81,6 +99,27 @@
           <button class="btn" type="button" @click="showCreate = false">取消</button>
           <button class="btn primary" data-testid="submit-create" type="submit" :disabled="creating">
             {{ creating ? '提交中…' : '确认登记' }}
+          </button>
+        </div>
+      </form>
+    </div>
+
+    <div v-if="pendingAction" class="modal-backdrop" data-testid="action-modal">
+      <form class="modal" @submit.prevent="submitAction">
+        <h3>{{ pendingAction.action }} · {{ pendingAction.row['设备编号'] || pendingAction.row['仪器编号'] || pendingAction.row.id }}</h3>
+        <p class="page-desc">{{ actionHint }}</p>
+        <label
+          v-for="field in actionFields"
+          :key="field"
+          class="create-field"
+        >
+          <span>{{ field }}</span>
+          <input v-model="actionValues[field]" :data-testid="`action-field-${field}`" />
+        </label>
+        <div class="page-actions">
+          <button class="btn" type="button" @click="pendingAction = null">取消</button>
+          <button class="btn primary" data-testid="submit-action" type="submit" :disabled="acting">
+            {{ acting ? '提交中…' : '确认执行' }}
           </button>
         </div>
       </form>
@@ -112,6 +151,42 @@ const total = ref(0)
 const errorMessage = ref('')
 const filters = ref<Record<string, string>>({})
 const filterFields = meta.fields.slice(0, 3)
+const hasHandover = meta.key === 'equipment_deploy' || meta.key === 'data_calibration'
+const pendingAction = ref<{ action: string; row: EntryRow } | null>(null)
+const actionValues = ref<Record<string, string>>({})
+const acting = ref(false)
+const actionFields = computed(() => {
+  const action = pendingAction.value?.action
+  if (meta.key === 'equipment_deploy' && action === '回收设备') {
+    return ['接手人', '交接人', '校准编号', '备注说明']
+  }
+  if (meta.key === 'data_calibration' && action === '执行校准') {
+    return ['实测值', '偏差分析', '校准人', '校准日期']
+  }
+  if (meta.key === 'data_calibration' && action === '确认结果') {
+    return ['校准人', '备注说明']
+  }
+  return []
+})
+const actionHint = computed(() => {
+  const action = pendingAction.value?.action
+  const row = pendingAction.value?.row
+  if (meta.key !== 'equipment_deploy' || action !== '回收设备') return ''
+  const calibration = String(row?.['校准交接状态'] || '')
+  return calibration
+    ? `将在办校准按「${calibration}」一并交接；同一设备重复提交只续用原处置单。`
+    : '选择一台带在办校准的设备，生成回收处置单交给接手人结清后归档。'
+})
+
+function rowActions(row: EntryRow): string[] {
+  return meta.actions.filter((action) => {
+    if (meta.key !== 'equipment_deploy') return true
+    // 回收动作交给处置单承接；已回收记录不再重复发起回收。
+    if (action === '确认部署' || action === '标记运行') return row.status !== '已回收'
+    if (action === '回收设备') return row.status !== '已回收'
+    return true
+  })
+}
 const showCreate = ref(false)
 const creating = ref(false)
 const createValues = ref<Record<string, string>>({})
@@ -165,14 +240,26 @@ async function submitCreate() {
   }
 }
 
-async function runAction(action: string, row: EntryRow) {
+function runAction(action: string, row: EntryRow) {
+  errorMessage.value = ''
+  pendingAction.value = { action, row }
+  actionValues.value = Object.fromEntries(actionFields.value.map((field) => [field, '']))
+}
+
+async function submitAction() {
+  if (!pendingAction.value) return
+  const { action, row } = pendingAction.value
+  acting.value = true
   errorMessage.value = ''
   try {
-    const result = await applyAction(meta.key, Number(row.id), action)
+    const result = await applyAction(meta.key, Number(row.id), action, actionValues.value)
     if (!result.ok) throw new Error(result.message)
+    pendingAction.value = null
     await reload()
   } catch (error) {
     errorMessage.value = error instanceof Error ? error.message : '操作失败'
+  } finally {
+    acting.value = false
   }
 }
 

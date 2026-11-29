@@ -29,3 +29,5 @@ class EntryPayload(BaseModel):
 class ActionPayload(BaseModel):
     action: str
     remark: str | None = None
+    # 动作附带的业务字段（如接手人、回执编号）；不改变既有动作调用的兼容性。
+    values: dict[str, Any] = Field(default_factory=dict)

@@ -4,6 +4,7 @@
 """
 from __future__ import annotations
 
-from app.routers import resource
+from app.routers import recovery, resource
 
-ROUTERS = [resource]
+# recovery 的固定路径必须先于 resource 的动态 /api/{module} 注册。
+ROUTERS = [recovery, resource]
